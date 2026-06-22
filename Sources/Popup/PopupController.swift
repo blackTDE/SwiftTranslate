@@ -14,7 +14,20 @@ public class PopupController: NSObject {
     public func showTranslation() {
         activeTask?.cancel()
         
-        // Fetch selected text FIRST, before activating our panel and losing focus of the active application
+        // Check if Accessibility permissions are active.
+        // If not, prompt the user with the system-wide dialog and display helper view.
+        guard AXIsProcessTrusted() else {
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+            AXIsProcessTrustedWithOptions(options as CFDictionary)
+            
+            DispatchQueue.main.async {
+                self.updateState(.accessibilityPermissionMissing)
+                self.positionAndShowPanel()
+            }
+            return
+        }
+        
+        // Fetch selected text
         SelectionReader.readSelectedText { [weak self] selectedText in
             guard let self = self else { return }
             

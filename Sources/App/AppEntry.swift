@@ -22,12 +22,17 @@ public class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusBar()
         setupHotkey()
         setupPopup()
+        
+        // Prompt for accessibility access on launch if not granted
+        if !AXIsProcessTrusted() {
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+            AXIsProcessTrustedWithOptions(options as CFDictionary)
+        }
     }
     
     private func setupStatusBar() {
         statusBarItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusBarItem?.button {
-            // Using a standard translation-related system SF Symbol icon
             button.image = NSImage(systemSymbolName: "character.book.closed", accessibilityDescription: "SwiftTranslate")
         }
         

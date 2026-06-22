@@ -10,6 +10,7 @@ public enum TranslationState {
     case completed(text: String, result: TranslationResult)
     case error(text: String, message: String)
     case noTextSelected
+    case accessibilityPermissionMissing
 }
 
 struct VisualEffectView: NSViewRepresentable {
@@ -150,6 +151,9 @@ public struct TranslationPopupView: View {
                 case .noTextSelected:
                     Text("No Text Selected")
                         .foregroundColor(.orange)
+                case .accessibilityPermissionMissing:
+                    Text("Permission Required")
+                        .foregroundColor(.orange)
                 }
             }
             .font(.system(size: 12, weight: .medium))
@@ -239,6 +243,28 @@ public struct TranslationPopupView: View {
                     Text("Please select some text first.")
                         .foregroundColor(.secondary)
                         .font(.system(size: 12))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+            case .accessibilityPermissionMissing:
+                VStack(spacing: 8) {
+                    Image(systemName: "hand.raised.fill")
+                        .foregroundColor(.orange)
+                        .font(.system(size: 18))
+                    Text("Enable Accessibility access to capture screen text.")
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 11))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                    
+                    Button("Grant Permission") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.blue)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
