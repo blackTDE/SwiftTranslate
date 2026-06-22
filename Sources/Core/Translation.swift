@@ -42,6 +42,7 @@ public enum TranslationProviderType: String, CaseIterable, Codable, Identifiable
     case google = "google"
     case openAI = "openai"
     case apple = "apple"
+    case customLLM = "custom_llm"
     
     public var id: String { self.rawValue }
     
@@ -50,6 +51,7 @@ public enum TranslationProviderType: String, CaseIterable, Codable, Identifiable
         case .google: return "Google Translate"
         case .openAI: return "OpenAI"
         case .apple: return "Apple Translate (On-Device)"
+        case .customLLM: return "Custom LLM (OpenAI Compatible)"
         }
     }
 }
