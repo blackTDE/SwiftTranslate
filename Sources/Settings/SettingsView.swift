@@ -79,7 +79,7 @@ public struct SettingsView: View {
                 
                 // Launch at Login
                 Toggle("Launch at Login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { newValue in
+                    .onChange(of: launchAtLogin) { oldValue, newValue in
                         LaunchAtLoginHelper.isEnabled = newValue
                     }
             }
@@ -100,7 +100,7 @@ public struct SettingsView: View {
                         SecureField("OpenAI API Key:", text: $openAIApiKey)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 300)
-                            .onChange(of: openAIApiKey) { newValue in
+                            .onChange(of: openAIApiKey) { oldValue, newValue in
                                 prefs.openAIApiKey = newValue
                             }
                         Text("API Key is saved securely in the macOS Keychain.")

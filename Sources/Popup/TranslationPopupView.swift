@@ -326,7 +326,7 @@ struct AppleTranslationModifier: ViewModifier {
             .onAppear {
                 updateConfig()
             }
-            .onChange(of: text) { _ in
+            .onChange(of: text) { oldValue, newValue in
                 updateConfig()
             }
             .translationTask(config) { session in
