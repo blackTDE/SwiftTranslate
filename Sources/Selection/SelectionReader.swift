@@ -20,13 +20,22 @@ public struct SelectionReader {
     /// Queries the focused UI element for selected text via Accessibility APIs.
     private static func readWithAccessibility() -> String? {
         let systemWide = AXUIElementCreateSystemWide()
-        var focusedElementRef: AnyObject?
-        let status = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedElementRef)
         
-        guard status == .success, let element = focusedElementRef else {
+        // 1. Get the focused application first
+        var focusedAppRef: AnyObject?
+        let appStatus = AXUIElementCopyAttributeValue(systemWide, kAXFocusedApplicationAttribute as CFString, &focusedAppRef)
+        guard appStatus == .success, let focusedApp = focusedAppRef else {
             return nil
         }
         
+        // 2. Get the focused UI element of the focused application
+        var focusedElementRef: AnyObject?
+        let elStatus = AXUIElementCopyAttributeValue(focusedApp as! AXUIElement, kAXFocusedUIElementAttribute as CFString, &focusedElementRef)
+        guard elStatus == .success, let element = focusedElementRef else {
+            return nil
+        }
+        
+        // 3. Get the selected text attribute
         var selectedTextRef: AnyObject?
         let textStatus = AXUIElementCopyAttributeValue(element as! AXUIElement, kAXSelectedTextAttribute as CFString, &selectedTextRef)
         
@@ -60,37 +69,41 @@ public struct SelectionReader {
         // Clear pasteboard
         pb.clearContents()
         
-        // Simulate Command+C
-        simulateCopyShortcut()
-        
-        // Wait 100ms for target application to process keystroke and update clipboard
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            var selectedText: String? = nil
-            if pb.changeCount != oldChangeCount {
-                selectedText = pb.string(forType: .string)
-            }
+        // Wait 50ms for hotkey modifiers and system keyboard queue to settle
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            // Simulate Command+C
+            simulateCopyShortcut()
             
-            // Restore original pasteboard state
-            pb.clearContents()
-            for itemDict in savedItems {
-                pb.declareTypes(Array(itemDict.keys), owner: nil)
-                for (type, data) in itemDict {
-                    pb.setData(data, forType: type)
+            // Wait 150ms for target application to process keystroke and update clipboard
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                var selectedText: String? = nil
+                if pb.changeCount != oldChangeCount {
+                    selectedText = pb.string(forType: .string)
                 }
-            }
-            
-            if let text = selectedText {
-                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                completion(trimmed.isEmpty ? nil : trimmed)
-            } else {
-                completion(nil)
+                
+                // Restore original pasteboard state
+                pb.clearContents()
+                for itemDict in savedItems {
+                    pb.declareTypes(Array(itemDict.keys), owner: nil)
+                    for (type, data) in itemDict {
+                        pb.setData(data, forType: type)
+                    }
+                }
+                
+                if let text = selectedText {
+                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    completion(trimmed.isEmpty ? nil : trimmed)
+                } else {
+                    completion(nil)
+                }
             }
         }
     }
     
     /// Posts virtual key events to simulate Command+C.
     private static func simulateCopyShortcut() {
-        let source = CGEventSource(stateID: .combinedSessionState)
+        // Use privateState to ignore physically held modifiers (e.g. Option)
+        let source = CGEventSource(stateID: .privateState)
         
         // Virtual Key Code 8 is 'C'
         guard let cKeyDown = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: true) else { return }
@@ -99,7 +112,13 @@ public struct SelectionReader {
         guard let cKeyUp = CGEvent(keyboardEventSource: source, virtualKey: 8, keyDown: false) else { return }
         cKeyUp.flags = .maskCommand
         
-        cKeyDown.post(tap: .cghidEventTap)
-        cKeyUp.post(tap: .cghidEventTap)
+        // Post directly to the frontmost app if available, otherwise post globally
+        if let frontmostApp = NSWorkspace.shared.frontmostApplication {
+            cKeyDown.postToPid(frontmostApp.processIdentifier)
+            cKeyUp.postToPid(frontmostApp.processIdentifier)
+        } else {
+            cKeyDown.post(tap: .cghidEventTap)
+            cKeyUp.post(tap: .cghidEventTap)
+        }
     }
 }
