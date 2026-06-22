@@ -61,6 +61,10 @@ public class PopupController: NSObject {
                 provider = AppleTranslateProvider()
             case .customLLM:
                 provider = CustomLLMProvider()
+            case .baidu:
+                provider = BaiduTranslateProvider()
+            case .youdao:
+                provider = YoudaoTranslateProvider()
             }
             
             do {
