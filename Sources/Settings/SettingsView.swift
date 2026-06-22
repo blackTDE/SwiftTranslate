@@ -30,6 +30,7 @@ public struct SettingsView: View {
     
     @State private var launchAtLogin = LaunchAtLoginHelper.isEnabled
     @State private var openAIApiKey = Preferences.shared.openAIApiKey
+    @State private var customLLMApiKey = Preferences.shared.customLLMApiKey
     
     // Available shortcuts
     private let availableModifiers = [
@@ -116,9 +117,46 @@ public struct SettingsView: View {
                         .foregroundColor(.secondary)
                         .padding(.leading, 20)
                 }
+                
+                if prefs.provider == .customLLM {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("API URL:")
+                                .frame(width: 90, alignment: .trailing)
+                            TextField("e.g. http://localhost:11434/v1", text: $prefs.customLLMApiUrl)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 250)
+                        }
+                        
+                        HStack {
+                            Text("Model Name:")
+                                .frame(width: 90, alignment: .trailing)
+                            TextField("e.g. llama3", text: $prefs.customLLMModel)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 250)
+                        }
+                        
+                        HStack {
+                            Text("API Key:")
+                                .frame(width: 90, alignment: .trailing)
+                            SecureField("Optional Key", text: $customLLMApiKey)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 250)
+                                .onChange(of: customLLMApiKey) { oldValue, newValue in
+                                    prefs.customLLMApiKey = newValue
+                                }
+                        }
+                        
+                        Text("Supports local models (Ollama, LM Studio) and remote endpoints.")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                            .padding(.leading, 95)
+                    }
+                    .padding(.leading, 20)
+                }
             }
         }
         .padding(20)
-        .frame(width: 450, height: 350)
+        .frame(width: 450, height: 420)
     }
 }
