@@ -59,6 +59,8 @@ public class PopupController: NSObject {
                 provider = OpenAITranslateProvider()
             case .apple:
                 provider = AppleTranslateProvider()
+            case .customLLM:
+                provider = CustomLLMProvider()
             }
             
             do {
