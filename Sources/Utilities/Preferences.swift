@@ -90,6 +90,32 @@ public class Preferences: ObservableObject {
         }
     }
     
+    @Published public var customLLMApiUrl: String {
+        didSet {
+            UserDefaults.standard.set(customLLMApiUrl, forKey: "customLLMApiUrl")
+        }
+    }
+    
+    @Published public var customLLMModel: String {
+        didSet {
+            UserDefaults.standard.set(customLLMModel, forKey: "customLLMModel")
+        }
+    }
+    
+    public var customLLMApiKey: String {
+        get {
+            KeychainHelper.get(forKey: "customLLMApiKey") ?? ""
+        }
+        set {
+            if newValue.isEmpty {
+                KeychainHelper.delete(forKey: "customLLMApiKey")
+            } else {
+                KeychainHelper.set(newValue, forKey: "customLLMApiKey")
+            }
+            objectWillChange.send()
+        }
+    }
+    
     private init() {
         let langRaw = UserDefaults.standard.string(forKey: "targetLanguage") ?? Language.japanese.rawValue
         self.targetLanguage = Language(rawValue: langRaw) ?? .japanese
@@ -100,6 +126,9 @@ public class Preferences: ObservableObject {
         // Default hotkey: Option + Space (Option key Carbon modifier is 2048, Space keyCode is 49)
         self.hotkeyCode = UserDefaults.standard.object(forKey: "hotkeyCode") as? UInt32 ?? 49
         self.hotkeyModifiers = UserDefaults.standard.object(forKey: "hotkeyModifiers") as? UInt32 ?? 2048
+        
+        self.customLLMApiUrl = UserDefaults.standard.string(forKey: "customLLMApiUrl") ?? "http://localhost:11434/v1"
+        self.customLLMModel = UserDefaults.standard.string(forKey: "customLLMModel") ?? "llama3"
     }
 }
 
