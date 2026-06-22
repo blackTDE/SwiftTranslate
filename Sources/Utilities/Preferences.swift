@@ -116,6 +116,46 @@ public class Preferences: ObservableObject {
         }
     }
     
+    @Published public var baiduAppId: String {
+        didSet {
+            UserDefaults.standard.set(baiduAppId, forKey: "baiduAppId")
+        }
+    }
+    
+    public var baiduSecretKey: String {
+        get {
+            KeychainHelper.get(forKey: "baiduSecretKey") ?? ""
+        }
+        set {
+            if newValue.isEmpty {
+                KeychainHelper.delete(forKey: "baiduSecretKey")
+            } else {
+                KeychainHelper.set(newValue, forKey: "baiduSecretKey")
+            }
+            objectWillChange.send()
+        }
+    }
+    
+    @Published public var youdaoAppKey: String {
+        didSet {
+            UserDefaults.standard.set(youdaoAppKey, forKey: "youdaoAppKey")
+        }
+    }
+    
+    public var youdaoAppSecret: String {
+        get {
+            KeychainHelper.get(forKey: "youdaoAppSecret") ?? ""
+        }
+        set {
+            if newValue.isEmpty {
+                KeychainHelper.delete(forKey: "youdaoAppSecret")
+            } else {
+                KeychainHelper.set(newValue, forKey: "youdaoAppSecret")
+            }
+            objectWillChange.send()
+        }
+    }
+    
     private init() {
         let langRaw = UserDefaults.standard.string(forKey: "targetLanguage") ?? Language.japanese.rawValue
         self.targetLanguage = Language(rawValue: langRaw) ?? .japanese
@@ -129,6 +169,9 @@ public class Preferences: ObservableObject {
         
         self.customLLMApiUrl = UserDefaults.standard.string(forKey: "customLLMApiUrl") ?? "http://localhost:11434/v1"
         self.customLLMModel = UserDefaults.standard.string(forKey: "customLLMModel") ?? "llama3"
+        
+        self.baiduAppId = UserDefaults.standard.string(forKey: "baiduAppId") ?? ""
+        self.youdaoAppKey = UserDefaults.standard.string(forKey: "youdaoAppKey") ?? ""
     }
 }
 
