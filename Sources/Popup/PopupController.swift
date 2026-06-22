@@ -200,6 +200,14 @@ public class PopupController: NSObject {
     }
     
     @objc private func panelDidResignKey() {
+        // Do not auto-dismiss if Apple Translate is translating, as macOS
+        // may present a system sheet to download on-device language models,
+        // which temporarily steals the key window focus.
+        if Preferences.shared.provider == .apple {
+            if case .translating = currentState {
+                return
+            }
+        }
         closePanel()
     }
     
