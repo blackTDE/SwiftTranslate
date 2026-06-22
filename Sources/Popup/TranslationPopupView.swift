@@ -1,5 +1,9 @@
 import SwiftUI
 
+#if canImport(Translation)
+import Translation
+#endif
+
 public enum TranslationState {
     case readingText
     case translating(text: String)
@@ -32,6 +36,8 @@ public struct TranslationPopupView: View {
     public var onRetry: () -> Void
     public var onClose: () -> Void
     public var onSettings: () -> Void
+    public var onAppleTranslationCompleted: ((TranslationResult) -> Void)? = nil
+    public var onAppleTranslationError: ((Error) -> Void)? = nil
     
     @State private var isCopyHovered = false
     @State private var isRetryHovered = false
@@ -43,13 +49,17 @@ public struct TranslationPopupView: View {
         onCopy: @escaping () -> Void,
         onRetry: @escaping () -> Void,
         onClose: @escaping () -> Void,
-        onSettings: @escaping () -> Void
+        onSettings: @escaping () -> Void,
+        onAppleTranslationCompleted: ((TranslationResult) -> Void)? = nil,
+        onAppleTranslationError: ((Error) -> Void)? = nil
     ) {
         self.state = state
         self.onCopy = onCopy
         self.onRetry = onRetry
         self.onClose = onClose
         self.onSettings = onSettings
+        self.onAppleTranslationCompleted = onAppleTranslationCompleted
+        self.onAppleTranslationError = onAppleTranslationError
     }
     
     public var body: some View {
@@ -87,6 +97,32 @@ public struct TranslationPopupView: View {
                 )
         )
         .preferredColorScheme(.dark)
+        .appleTranslation(
+            enabled: isAppleTranslationActive,
+            text: textToTranslate,
+            source: nil,
+            target: Preferences.shared.targetLanguage,
+            onCompleted: { result in
+                onAppleTranslationCompleted?(result)
+            },
+            onError: { error in
+                onAppleTranslationError?(error)
+            }
+        )
+    }
+    
+    private var isAppleTranslationActive: Bool {
+        if case .translating = state, Preferences.shared.provider == .apple {
+            return true
+        }
+        return false
+    }
+    
+    private var textToTranslate: String {
+        if case .translating(let text) = state {
+            return text
+        }
+        return ""
     }
     
     private var headerView: some View {
@@ -270,5 +306,74 @@ public struct TranslationPopupView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(Color.black.opacity(0.2))
+    }
+}
+
+// SwiftUI conditional modifiers for Apple Translation
+#if canImport(Translation)
+@available(macOS 15.0, *)
+struct AppleTranslationModifier: ViewModifier {
+    let source: Language?
+    let target: Language
+    let text: String
+    let onCompleted: (TranslationResult) -> Void
+    let onError: (Error) -> Void
+    
+    @State private var config: TranslationSession.Configuration?
+    
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                updateConfig()
+            }
+            .onChange(of: text) { _ in
+                updateConfig()
+            }
+            .translationTask(config) { session in
+                do {
+                    let response = try await session.translate(text)
+                    let result = TranslationResult(
+                        originalText: text,
+                        translatedText: response.targetText,
+                        sourceLanguage: source,
+                        targetLanguage: target
+                    )
+                    onCompleted(result)
+                } catch {
+                    onError(error)
+                }
+            }
+    }
+    
+    private func updateConfig() {
+        guard !text.isEmpty else { return }
+        let sourceLocale = source.map { Locale.Language(identifier: $0.rawValue) }
+        let targetLocale = Locale.Language(identifier: target.rawValue)
+        config = TranslationSession.Configuration(source: sourceLocale, target: targetLocale)
+    }
+}
+#endif
+
+extension View {
+    func appleTranslation(
+        enabled: Bool,
+        text: String,
+        source: Language?,
+        target: Language,
+        onCompleted: @escaping (TranslationResult) -> Void,
+        onError: @escaping (Error) -> Void
+    ) -> some View {
+        #if canImport(Translation)
+        if #available(macOS 15.0, *), enabled, !text.isEmpty {
+            return AnyView(self.modifier(AppleTranslationModifier(
+                source: source,
+                target: target,
+                text: text,
+                onCompleted: onCompleted,
+                onError: onError
+            )))
+        }
+        #endif
+        return AnyView(self)
     }
 }

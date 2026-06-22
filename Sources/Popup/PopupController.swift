@@ -12,14 +12,11 @@ public class PopupController: NSObject {
     
     /// Entry point to display translation flow
     public func showTranslation() {
-        // Cancel any pending translation task
         activeTask?.cancel()
         
-        // Show panel in reading selection state immediately
         updateState(.readingText)
         positionAndShowPanel()
         
-        // Fetch selected text
         SelectionReader.readSelectedText { [weak self] selectedText in
             guard let self = self else { return }
             
@@ -67,6 +64,11 @@ public class PopupController: NSObject {
             } catch {
                 guard !Task.isCancelled else { return }
                 
+                // If it is the special AppleTranslate error, we let the view-based modifier translate
+                if (error as NSError).code == 302 {
+                    return
+                }
+                
                 await MainActor.run {
                     self.updateState(.error(text: text, message: error.localizedDescription))
                 }
@@ -82,7 +84,18 @@ public class PopupController: NSObject {
             onCopy: { [weak self] in self?.copyTranslationAndClose() },
             onRetry: { [weak self] in self?.retryTranslation() },
             onClose: { [weak self] in self?.closePanel() },
-            onSettings: { [weak self] in self?.openSettings() }
+            onSettings: { [weak self] in self?.openSettings() },
+            onAppleTranslationCompleted: { [weak self] result in
+                DispatchQueue.main.async {
+                    self?.updateState(.completed(text: result.originalText, result: result))
+                }
+            },
+            onAppleTranslationError: { [weak self] error in
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.updateState(.error(text: self.textToTranslate, message: error.localizedDescription))
+                }
+            }
         )
         
         let hostingView = NSHostingView(rootView: popupView)
@@ -109,6 +122,17 @@ public class PopupController: NSObject {
         }
     }
     
+    private var textToTranslate: String {
+        switch currentState {
+        case .translating(let text):
+            return text
+        case .error(let text, _):
+            return text
+        default:
+            return ""
+        }
+    }
+    
     private func positionAndShowPanel() {
         guard let panel = panel else { return }
         
@@ -116,7 +140,6 @@ public class PopupController: NSObject {
         let panelWidth: CGFloat = 320
         let panelHeight: CGFloat = 200
         
-        // Find screen containing mouse cursor
         let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) }) 
             ?? NSScreen.main 
             ?? NSScreen.screens.first
@@ -127,14 +150,12 @@ public class PopupController: NSObject {
         if let screen = screen {
             let visibleFrame = screen.visibleFrame
             
-            // Keep horizontally within visible bounds
             if x < visibleFrame.minX {
                 x = visibleFrame.minX + 10
             } else if x + panelWidth > visibleFrame.maxX {
                 x = visibleFrame.maxX - panelWidth - 10
             }
             
-            // If near bottom of screen, flip to show above cursor
             if y < visibleFrame.minY {
                 y = cursor.y + 10
             }
