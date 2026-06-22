@@ -14,20 +14,19 @@ public class PopupController: NSObject {
     public func showTranslation() {
         activeTask?.cancel()
         
-        updateState(.readingText)
-        positionAndShowPanel()
-        
+        // Fetch selected text FIRST, before activating our panel and losing focus of the active application
         SelectionReader.readSelectedText { [weak self] selectedText in
             guard let self = self else { return }
             
-            guard let text = selectedText, !text.isEmpty else {
-                DispatchQueue.main.async {
-                    self.updateState(.noTextSelected)
-                }
-                return
-            }
-            
             DispatchQueue.main.async {
+                guard let text = selectedText, !text.isEmpty else {
+                    self.updateState(.noTextSelected)
+                    self.positionAndShowPanel()
+                    return
+                }
+                
+                self.updateState(.readingText)
+                self.positionAndShowPanel()
                 self.translateText(text)
             }
         }
