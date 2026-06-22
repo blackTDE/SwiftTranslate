@@ -16,7 +16,7 @@ public class HotkeyManager {
     private func setupHandler() {
         var eventType = EventTypeSpec(
             eventClass: OSType(kEventClassKeyboard),
-            eventKind: OSType(kEventHotKeyReleased)
+            eventKind: OSType(kEventHotKeyPressed)
         )
         
         let selfPointer = Unmanaged.passUnretained(self).toOpaque()
