@@ -1,0 +1,274 @@
+import SwiftUI
+
+public enum TranslationState {
+    case readingText
+    case translating(text: String)
+    case completed(text: String, result: TranslationResult)
+    case error(text: String, message: String)
+    case noTextSelected
+}
+
+struct VisualEffectView: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+    var blendingMode: NSVisualEffectView.BlendingMode
+    
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        return view
+    }
+    
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+    }
+}
+
+public struct TranslationPopupView: View {
+    public var state: TranslationState
+    public var onCopy: () -> Void
+    public var onRetry: () -> Void
+    public var onClose: () -> Void
+    public var onSettings: () -> Void
+    
+    @State private var isCopyHovered = false
+    @State private var isRetryHovered = false
+    @State private var isSettingsHovered = false
+    @State private var isCloseHovered = false
+    
+    public init(
+        state: TranslationState,
+        onCopy: @escaping () -> Void,
+        onRetry: @escaping () -> Void,
+        onClose: @escaping () -> Void,
+        onSettings: @escaping () -> Void
+    ) {
+        self.state = state
+        self.onCopy = onCopy
+        self.onRetry = onRetry
+        self.onClose = onClose
+        self.onSettings = onSettings
+    }
+    
+    public var body: some View {
+        VStack(spacing: 0) {
+            // Header: Languages Info
+            headerView
+            
+            Divider()
+                .background(Color.white.opacity(0.15))
+            
+            // Content Body
+            bodyContent
+                .frame(maxHeight: .infinity)
+            
+            Divider()
+                .background(Color.white.opacity(0.15))
+            
+            // Footer: Controls
+            footerView
+        }
+        .frame(width: 320, height: 200)
+        .background(
+            VisualEffectView(material: .hudWindow, blendingMode: .behindWindow)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.2), Color.white.opacity(0.05)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 1
+                )
+        )
+        .preferredColorScheme(.dark)
+    }
+    
+    private var headerView: some View {
+        HStack {
+            Image(systemName: "character.bubble")
+                .foregroundColor(.blue)
+                .font(.system(size: 13, weight: .semibold))
+            
+            Group {
+                switch state {
+                case .readingText:
+                    Text("Reading selection...")
+                case .translating:
+                    Text("Translating...")
+                case .completed(_, let result):
+                    Text("\(result.sourceLanguage?.name ?? "Detected")")
+                        .foregroundColor(.secondary)
+                    + Text("  →  ")
+                        .foregroundColor(.blue)
+                    + Text("\(result.targetLanguage.name)")
+                        .bold()
+                case .error:
+                    Text("Error")
+                        .foregroundColor(.red)
+                case .noTextSelected:
+                    Text("No Text Selected")
+                        .foregroundColor(.orange)
+                }
+            }
+            .font(.system(size: 12, weight: .medium))
+            
+            Spacer()
+            
+            Button(action: onSettings) {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 12))
+                    .foregroundColor(isSettingsHovered ? .white : .secondary)
+            }
+            .buttonStyle(.plain)
+            .onHover { isSettingsHovered = $0 }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+    }
+    
+    private var bodyContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch state {
+            case .readingText:
+                HStack(spacing: 12) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("Capturing text from screen...")
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 13))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+            case .translating(let text):
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(text)
+                        .lineLimit(2)
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 13))
+                    
+                    HStack(spacing: 12) {
+                        ProgressView()
+                            .controlSize(.small)
+                        Text("Fetching translation...")
+                            .foregroundColor(.secondary)
+                            .font(.system(size: 13))
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                
+            case .completed(let original, let result):
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(original)
+                            .lineLimit(2)
+                            .foregroundColor(.secondary)
+                            .font(.system(size: 12))
+                        
+                        Text(result.translatedText)
+                            .foregroundColor(.white)
+                            .font(.system(size: 14, weight: .medium))
+                            .textSelection(.enabled)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                
+            case .error(_, let message):
+                VStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundColor(.red)
+                        .font(.system(size: 18))
+                    Text(message)
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 12))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+            case .noTextSelected:
+                VStack(spacing: 8) {
+                    Image(systemName: "cursorarrow.and.square.on.square.dashed")
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 20))
+                    Text("Please select some text first.")
+                        .foregroundColor(.secondary)
+                        .font(.system(size: 12))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+    
+    private var footerView: some View {
+        HStack(spacing: 12) {
+            // Close Button
+            Button(action: onClose) {
+                HStack(spacing: 4) {
+                    Text("Esc")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(Color.white.opacity(0.15))
+                        .cornerRadius(3)
+                    Text("Close")
+                        .font(.system(size: 11))
+                }
+                .foregroundColor(isCloseHovered ? .white : .secondary)
+            }
+            .buttonStyle(.plain)
+            .onHover { isCloseHovered = $0 }
+            
+            Spacer()
+            
+            switch state {
+            case .completed:
+                // Copy Button
+                Button(action: onCopy) {
+                    HStack(spacing: 4) {
+                        Text("⏎")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.white.opacity(0.15))
+                            .cornerRadius(3)
+                        Text("Copy")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundColor(isCopyHovered ? .blue : .white)
+                }
+                .buttonStyle(.plain)
+                .onHover { isCopyHovered = $0 }
+                
+            case .error:
+                // Retry Button
+                Button(action: onRetry) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10))
+                        Text("Retry")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundColor(isRetryHovered ? .blue : .white)
+                }
+                .buttonStyle(.plain)
+                .onHover { isRetryHovered = $0 }
+                
+            default:
+                EmptyView()
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.black.opacity(0.2))
+    }
+}
