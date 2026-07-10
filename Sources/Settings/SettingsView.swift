@@ -31,6 +31,8 @@ public struct SettingsView: View {
     @State private var launchAtLogin = LaunchAtLoginHelper.isEnabled
     @State private var openAIApiKey = Preferences.shared.openAIApiKey
     @State private var customLLMApiKey = Preferences.shared.customLLMApiKey
+    @State private var baiduSecretKey = Preferences.shared.baiduSecretKey
+    @State private var youdaoAppSecret = Preferences.shared.youdaoAppSecret
     
     // Available shortcuts
     private let availableModifiers = [
@@ -142,12 +144,18 @@ public struct SettingsView: View {
                 
                 if prefs.provider == .customLLM {
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text("API URL:")
-                                .frame(width: 90, alignment: .trailing)
-                            TextField("e.g. http://localhost:11434/v1", text: $prefs.customLLMApiUrl)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 250)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text("API URL:")
+                                    .frame(width: 90, alignment: .trailing)
+                                TextField("Enter Base URL", text: $prefs.customLLMApiUrl)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 300)
+                            }
+                            Text("e.g. http://localhost:11434/v1 or any OpenAI compatible endpoint")
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary)
+                                .padding(.leading, 95)
                         }
                         
                         HStack {
@@ -155,7 +163,7 @@ public struct SettingsView: View {
                                 .frame(width: 90, alignment: .trailing)
                             TextField("e.g. llama3", text: $prefs.customLLMModel)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 250)
+                                .frame(width: 300)
                         }
                         
                         HStack {
@@ -163,7 +171,7 @@ public struct SettingsView: View {
                                 .frame(width: 90, alignment: .trailing)
                             SecureField("Optional Key", text: $customLLMApiKey)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 250)
+                                .frame(width: 300)
                                 .onChange(of: customLLMApiKey) { oldValue, newValue in
                                     prefs.customLLMApiKey = newValue
                                 }
@@ -176,9 +184,93 @@ public struct SettingsView: View {
                     }
                     .padding(.leading, 20)
                 }
+                
+                if prefs.provider == .baidu {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("App ID:")
+                                .frame(width: 90, alignment: .trailing)
+                            TextField("Baidu App ID", text: $prefs.baiduAppId)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 300)
+                        }
+                        
+                        HStack {
+                            Text("Secret Key:")
+                                .frame(width: 90, alignment: .trailing)
+                            SecureField("Baidu Secret Key", text: $baiduSecretKey)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 300)
+                                .onChange(of: baiduSecretKey) { oldValue, newValue in
+                                    prefs.baiduSecretKey = newValue
+                                }
+                        }
+                        
+                        HStack {
+                            Spacer()
+                                .frame(width: 95)
+                            Button(action: {
+                                if let url = URL(string: "https://api.fanyi.baidu.com") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "questionmark.circle")
+                                    Text("Baidu Console & Documentation")
+                                }
+                                .foregroundColor(.blue)
+                            }
+                            .buttonStyle(.link)
+                            .font(.system(size: 11))
+                        }
+                    }
+                    .padding(.leading, 20)
+                }
+                
+                if prefs.provider == .youdao {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("App Key:")
+                                .frame(width: 90, alignment: .trailing)
+                            TextField("Youdao App Key", text: $prefs.youdaoAppKey)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 300)
+                        }
+                        
+                        HStack {
+                            Text("App Secret:")
+                                .frame(width: 90, alignment: .trailing)
+                            SecureField("Youdao App Secret", text: $youdaoAppSecret)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 300)
+                                .onChange(of: youdaoAppSecret) { oldValue, newValue in
+                                    prefs.youdaoAppSecret = newValue
+                                }
+                        }
+                        
+                        HStack {
+                            Spacer()
+                                .frame(width: 95)
+                            Button(action: {
+                                if let url = URL(string: "https://ai.youdao.com") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "questionmark.circle")
+                                    Text("Youdao Console & Documentation")
+                                }
+                                .foregroundColor(.blue)
+                            }
+                            .buttonStyle(.link)
+                            .font(.system(size: 11))
+                        }
+                    }
+                    .padding(.leading, 20)
+                }
             }
         }
         .padding(20)
-        .frame(width: 450, height: 420)
+        .frame(width: 450, height: 480)
     }
 }
