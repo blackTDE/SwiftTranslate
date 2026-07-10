@@ -1,5 +1,6 @@
 import Cocoa
 import SwiftUI
+import NaturalLanguage
 
 public class PopupController: NSObject {
     private var panel: TranslationPanel?
@@ -45,8 +46,15 @@ public class PopupController: NSObject {
         }
     }
     
-    private func translateText(_ text: String) {
-        updateState(.translating(text: text))
+    private func translateText(_ text: String, sourceLanguage: Language? = nil, targetLanguage: Language? = nil) {
+        let (src, tgt): (Language, Language)
+        if let sourceLanguage = sourceLanguage, let targetLanguage = targetLanguage {
+            (src, tgt) = (sourceLanguage, targetLanguage)
+        } else {
+            (src, tgt) = determineLanguages(for: text)
+        }
+        
+        updateState(.translating(text: text, source: src, target: tgt))
         
         activeTask = Task {
             let prefs = Preferences.shared
@@ -70,8 +78,8 @@ public class PopupController: NSObject {
             do {
                 let result = try await provider.translate(
                     text: text,
-                    source: nil, // Auto-detect
-                    target: prefs.targetLanguage
+                    source: src,
+                    target: tgt
                 )
                 
                 guard !Task.isCancelled else { return }
@@ -94,6 +102,56 @@ public class PopupController: NSObject {
         }
     }
     
+    private func determineLanguages(for text: String) -> (source: Language, target: Language) {
+        let prefs = Preferences.shared
+        
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        
+        if prefs.isBidirectional {
+            let langA = prefs.bidirectionalLangA
+            let langB = prefs.bidirectionalLangB
+            
+            let nlLangA = NLLanguage(langA.rawValue)
+            let nlLangB = NLLanguage(langB.rawValue)
+            
+            let hypotheses = recognizer.languageHypotheses(withMaximum: 5)
+            let probA = hypotheses[nlLangA] ?? 0.0
+            let probB = hypotheses[nlLangB] ?? 0.0
+            
+            if probA > 0 || probB > 0 {
+                if probA >= probB {
+                    return (source: langA, target: langB)
+                } else {
+                    return (source: langB, target: langA)
+                }
+            } else {
+                if let dominant = recognizer.dominantLanguage {
+                    if dominant.rawValue == langB.rawValue {
+                        return (source: langB, target: langA)
+                    }
+                }
+                return (source: langA, target: langB)
+            }
+        } else {
+            let target = prefs.targetLanguage
+            var detectedSource = Language.english
+            if let dominant = recognizer.dominantLanguage,
+               let detected = Language(rawValue: dominant.rawValue) {
+                detectedSource = detected
+            } else {
+                detectedSource = (target == .english) ? .japanese : .english
+            }
+            
+            var finalTarget = target
+            if detectedSource == target {
+                finalTarget = (target == .english) ? .japanese : .english
+            }
+            
+            return (source: detectedSource, target: finalTarget)
+        }
+    }
+    
     private func updateState(_ state: TranslationState) {
         self.currentState = state
         
@@ -103,6 +161,16 @@ public class PopupController: NSObject {
             onRetry: { [weak self] in self?.retryTranslation() },
             onClose: { [weak self] in self?.closePanel() },
             onSettings: { [weak self] in self?.openSettings() },
+            onSourceLanguageChanged: { [weak self] newSource in
+                guard let self = self else { return }
+                let target: Language
+                if Preferences.shared.isBidirectional {
+                    target = (newSource == Preferences.shared.bidirectionalLangA) ? Preferences.shared.bidirectionalLangB : Preferences.shared.bidirectionalLangA
+                } else {
+                    target = Preferences.shared.targetLanguage
+                }
+                self.translateText(self.textToTranslate, sourceLanguage: newSource, targetLanguage: target)
+            },
             onAppleTranslationCompleted: { [weak self] result in
                 DispatchQueue.main.async {
                     self?.updateState(.completed(text: result.originalText, result: result))
@@ -142,7 +210,9 @@ public class PopupController: NSObject {
     
     private var textToTranslate: String {
         switch currentState {
-        case .translating(let text):
+        case .translating(let text, _, _):
+            return text
+        case .completed(let text, _):
             return text
         case .error(let text, _):
             return text
@@ -204,7 +274,7 @@ public class PopupController: NSObject {
         // may present a system sheet to download on-device language models,
         // which temporarily steals the key window focus.
         if Preferences.shared.provider == .apple {
-            if case .translating = currentState {
+            if case .translating(_, _, _) = currentState {
                 return
             }
         }
