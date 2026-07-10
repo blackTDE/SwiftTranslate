@@ -112,12 +112,20 @@ public class PopupController: NSObject {
             let langA = prefs.bidirectionalLangA
             let langB = prefs.bidirectionalLangB
             
-            let nlLangA = NLLanguage(langA.rawValue)
-            let nlLangB = NLLanguage(langB.rawValue)
-            
             let hypotheses = recognizer.languageHypotheses(withMaximum: 5)
-            let probA = hypotheses[nlLangA] ?? 0.0
-            let probB = hypotheses[nlLangB] ?? 0.0
+            var probA = 0.0
+            var probB = 0.0
+            
+            for (nlLang, prob) in hypotheses {
+                let rawCode = nlLang.rawValue
+                let primaryCode = rawCode.split(separator: "-").first.map(String.init) ?? rawCode
+                if primaryCode == langA.rawValue {
+                    probA = max(probA, prob)
+                }
+                if primaryCode == langB.rawValue {
+                    probB = max(probB, prob)
+                }
+            }
             
             if probA > 0 || probB > 0 {
                 if probA >= probB {
@@ -127,7 +135,9 @@ public class PopupController: NSObject {
                 }
             } else {
                 if let dominant = recognizer.dominantLanguage {
-                    if dominant.rawValue == langB.rawValue {
+                    let domRaw = dominant.rawValue
+                    let domPrimary = domRaw.split(separator: "-").first.map(String.init) ?? domRaw
+                    if domPrimary == langB.rawValue {
                         return (source: langB, target: langA)
                     }
                 }
@@ -136,9 +146,12 @@ public class PopupController: NSObject {
         } else {
             let target = prefs.targetLanguage
             var detectedSource = Language.english
-            if let dominant = recognizer.dominantLanguage,
-               let detected = Language(rawValue: dominant.rawValue) {
-                detectedSource = detected
+            if let dominant = recognizer.dominantLanguage {
+                let domRaw = dominant.rawValue
+                let domPrimary = domRaw.split(separator: "-").first.map(String.init) ?? domRaw
+                if let detected = Language(rawValue: domPrimary) {
+                    detectedSource = detected
+                }
             } else {
                 detectedSource = (target == .english) ? .japanese : .english
             }
