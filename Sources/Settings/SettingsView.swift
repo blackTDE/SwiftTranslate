@@ -53,14 +53,36 @@ public struct SettingsView: View {
     public var body: some View {
         Form {
             Section(header: Text("General Settings").font(.headline)) {
-                // Target Language
-                Picker("Target Language:", selection: $prefs.targetLanguage) {
-                    ForEach(Language.allCases) { lang in
-                        Text(lang.name).tag(lang)
+                // Bidirectional Translation Toggle
+                Toggle("Bidirectional Translation", isOn: $prefs.isBidirectional)
+                    .help("Set two languages to translate between each other automatically based on detection.")
+                
+                if prefs.isBidirectional {
+                    HStack {
+                        Picker("Language A:", selection: $prefs.bidirectionalLangA) {
+                            ForEach(Language.allCases) { lang in
+                                Text(lang.name).tag(lang)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        
+                        Picker("Language B:", selection: $prefs.bidirectionalLangB) {
+                            ForEach(Language.allCases) { lang in
+                                Text(lang.name).tag(lang)
+                            }
+                        }
+                        .pickerStyle(.menu)
                     }
+                } else {
+                    // Target Language
+                    Picker("Target Language:", selection: $prefs.targetLanguage) {
+                        ForEach(Language.allCases) { lang in
+                            Text(lang.name).tag(lang)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .help("Select the default language to translate selection into.")
                 }
-                .pickerStyle(.menu)
-                .help("Select the default language to translate selection into.")
                 
                 // Hotkey Configuration
                 HStack(spacing: 8) {
