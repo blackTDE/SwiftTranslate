@@ -6,7 +6,7 @@ import Translation
 
 public enum TranslationState {
     case readingText
-    case translating(text: String)
+    case translating(text: String, source: Language?, target: Language)
     case completed(text: String, result: TranslationResult)
     case error(text: String, message: String)
     case noTextSelected
@@ -37,6 +37,7 @@ public struct TranslationPopupView: View {
     public var onRetry: () -> Void
     public var onClose: () -> Void
     public var onSettings: () -> Void
+    public var onSourceLanguageChanged: (Language) -> Void
     public var onAppleTranslationCompleted: ((TranslationResult) -> Void)? = nil
     public var onAppleTranslationError: ((Error) -> Void)? = nil
     
@@ -51,6 +52,7 @@ public struct TranslationPopupView: View {
         onRetry: @escaping () -> Void,
         onClose: @escaping () -> Void,
         onSettings: @escaping () -> Void,
+        onSourceLanguageChanged: @escaping (Language) -> Void,
         onAppleTranslationCompleted: ((TranslationResult) -> Void)? = nil,
         onAppleTranslationError: ((Error) -> Void)? = nil
     ) {
@@ -59,6 +61,7 @@ public struct TranslationPopupView: View {
         self.onRetry = onRetry
         self.onClose = onClose
         self.onSettings = onSettings
+        self.onSourceLanguageChanged = onSourceLanguageChanged
         self.onAppleTranslationCompleted = onAppleTranslationCompleted
         self.onAppleTranslationError = onAppleTranslationError
     }
@@ -101,8 +104,8 @@ public struct TranslationPopupView: View {
         .appleTranslation(
             enabled: isAppleTranslationActive,
             text: textToTranslate,
-            source: nil,
-            target: Preferences.shared.targetLanguage,
+            source: sourceLanguage,
+            target: targetLanguage,
             onCompleted: { result in
                 onAppleTranslationCompleted?(result)
             },
@@ -113,17 +116,37 @@ public struct TranslationPopupView: View {
     }
     
     private var isAppleTranslationActive: Bool {
-        if case .translating = state, Preferences.shared.provider == .apple {
+        if case .translating(_, _, _) = state, Preferences.shared.provider == .apple {
             return true
         }
         return false
     }
     
     private var textToTranslate: String {
-        if case .translating(let text) = state {
+        switch state {
+        case .translating(let text, _, _):
             return text
+        default:
+            return ""
         }
-        return ""
+    }
+    
+    private var sourceLanguage: Language? {
+        switch state {
+        case .translating(_, let source, _):
+            return source
+        default:
+            return nil
+        }
+    }
+    
+    private var targetLanguage: Language {
+        switch state {
+        case .translating(_, _, let target):
+            return target
+        default:
+            return Preferences.shared.targetLanguage
+        }
     }
     
     private var headerView: some View {
@@ -136,15 +159,41 @@ public struct TranslationPopupView: View {
                 switch state {
                 case .readingText:
                     Text("Reading selection...")
-                case .translating:
+                case .translating(_, _, _):
                     Text("Translating...")
                 case .completed(_, let result):
-                    Text("\(result.sourceLanguage?.name ?? "Detected")")
-                        .foregroundColor(.secondary)
-                    + Text("  →  ")
-                        .foregroundColor(.blue)
-                    + Text("\(result.targetLanguage.name)")
-                        .bold()
+                    HStack(spacing: 4) {
+                        Menu {
+                            ForEach(Language.allCases) { lang in
+                                Button(action: {
+                                    onSourceLanguageChanged(lang)
+                                }) {
+                                    if result.sourceLanguage == lang {
+                                        Text("✓ \(lang.name)")
+                                    } else {
+                                        Text(lang.name)
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 2) {
+                                Text(result.sourceLanguage?.name ?? "Auto")
+                                    .foregroundColor(.secondary)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 8))
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        
+                        Text("→")
+                            .foregroundColor(.blue)
+                        
+                        Text("\(result.targetLanguage.name)")
+                            .bold()
+                            .foregroundColor(.white)
+                    }
                 case .error:
                     Text("Error")
                         .foregroundColor(.red)
@@ -185,7 +234,7 @@ public struct TranslationPopupView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 
-            case .translating(let text):
+            case .translating(let text, _, _):
                 VStack(alignment: .leading, spacing: 6) {
                     Text(text)
                         .lineLimit(2)
