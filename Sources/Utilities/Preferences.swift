@@ -56,6 +56,24 @@ public class Preferences: ObservableObject {
         }
     }
     
+    @Published public var isBidirectional: Bool {
+        didSet {
+            UserDefaults.standard.set(isBidirectional, forKey: "isBidirectional")
+        }
+    }
+    
+    @Published public var bidirectionalLangA: Language {
+        didSet {
+            UserDefaults.standard.set(bidirectionalLangA.rawValue, forKey: "bidirectionalLangA")
+        }
+    }
+    
+    @Published public var bidirectionalLangB: Language {
+        didSet {
+            UserDefaults.standard.set(bidirectionalLangB.rawValue, forKey: "bidirectionalLangB")
+        }
+    }
+    
     @Published public var provider: TranslationProviderType {
         didSet {
             UserDefaults.standard.set(provider.rawValue, forKey: "provider")
@@ -159,6 +177,14 @@ public class Preferences: ObservableObject {
     private init() {
         let langRaw = UserDefaults.standard.string(forKey: "targetLanguage") ?? Language.japanese.rawValue
         self.targetLanguage = Language(rawValue: langRaw) ?? .japanese
+        
+        self.isBidirectional = UserDefaults.standard.bool(forKey: "isBidirectional")
+        
+        let langARaw = UserDefaults.standard.string(forKey: "bidirectionalLangA") ?? Language.english.rawValue
+        self.bidirectionalLangA = Language(rawValue: langARaw) ?? .english
+        
+        let langBRaw = UserDefaults.standard.string(forKey: "bidirectionalLangB") ?? Language.japanese.rawValue
+        self.bidirectionalLangB = Language(rawValue: langBRaw) ?? .japanese
         
         let provRaw = UserDefaults.standard.string(forKey: "provider") ?? TranslationProviderType.google.rawValue
         self.provider = TranslationProviderType(rawValue: provRaw) ?? .google
