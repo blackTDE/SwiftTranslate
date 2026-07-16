@@ -4,7 +4,7 @@ import SwiftUI
 import Translation
 #endif
 
-public enum TranslationState {
+public enum TranslationState: Equatable {
     case readingText
     case translating(text: String, source: Language?, target: Language)
     case completed(text: String, result: TranslationResult)
