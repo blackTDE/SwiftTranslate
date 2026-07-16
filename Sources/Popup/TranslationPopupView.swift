@@ -38,6 +38,8 @@ public struct TranslationPopupView: View {
     public var onClose: () -> Void
     public var onSettings: () -> Void
     public var onSourceLanguageChanged: (Language) -> Void
+    public var onTargetLanguageChanged: (Language) -> Void
+    public var onTranslateText: (String) -> Void
     public var onAppleTranslationCompleted: ((TranslationResult) -> Void)? = nil
     public var onAppleTranslationError: ((Error) -> Void)? = nil
     
@@ -45,6 +47,7 @@ public struct TranslationPopupView: View {
     @State private var isRetryHovered = false
     @State private var isSettingsHovered = false
     @State private var isCloseHovered = false
+    @State private var editableText = ""
     
     public init(
         state: TranslationState,
@@ -53,6 +56,8 @@ public struct TranslationPopupView: View {
         onClose: @escaping () -> Void,
         onSettings: @escaping () -> Void,
         onSourceLanguageChanged: @escaping (Language) -> Void,
+        onTargetLanguageChanged: @escaping (Language) -> Void,
+        onTranslateText: @escaping (String) -> Void,
         onAppleTranslationCompleted: ((TranslationResult) -> Void)? = nil,
         onAppleTranslationError: ((Error) -> Void)? = nil
     ) {
@@ -62,6 +67,8 @@ public struct TranslationPopupView: View {
         self.onClose = onClose
         self.onSettings = onSettings
         self.onSourceLanguageChanged = onSourceLanguageChanged
+        self.onTargetLanguageChanged = onTargetLanguageChanged
+        self.onTranslateText = onTranslateText
         self.onAppleTranslationCompleted = onAppleTranslationCompleted
         self.onAppleTranslationError = onAppleTranslationError
     }
@@ -113,6 +120,25 @@ public struct TranslationPopupView: View {
                 onAppleTranslationError?(error)
             }
         )
+        .onAppear {
+            initializeEditableText()
+        }
+        .onChange(of: state) { oldValue, newValue in
+            initializeEditableText()
+        }
+    }
+    
+    private func initializeEditableText() {
+        switch state {
+        case .completed(let original, _):
+            editableText = original
+        case .translating(let text, _, _):
+            editableText = text
+        case .error(let text, _):
+            editableText = text
+        default:
+            break
+        }
     }
     
     private var isAppleTranslationActive: Bool {
@@ -190,9 +216,30 @@ public struct TranslationPopupView: View {
                         Text("→")
                             .foregroundColor(.blue)
                         
-                        Text("\(result.targetLanguage.name)")
-                            .bold()
-                            .foregroundColor(.white)
+                        Menu {
+                            ForEach(Language.allCases) { lang in
+                                Button(action: {
+                                    onTargetLanguageChanged(lang)
+                                }) {
+                                    if result.targetLanguage == lang {
+                                        Text("✓ \(lang.name)")
+                                    } else {
+                                        Text(lang.name)
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 2) {
+                                Text(result.targetLanguage.name)
+                                    .bold()
+                                    .foregroundColor(.blue)
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 8))
+                                    .foregroundColor(.blue)
+                            }
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
                     }
                 case .error:
                     Text("Error")
@@ -256,10 +303,21 @@ public struct TranslationPopupView: View {
             case .completed(let original, let result):
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(original)
-                            .lineLimit(2)
+                        HStack(spacing: 6) {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 10))
+                                .foregroundColor(.secondary)
+                            
+                            TextField("Type text to translate...", text: $editableText, onCommit: {
+                                let trimmed = editableText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !trimmed.isEmpty && trimmed != original {
+                                    onTranslateText(trimmed)
+                                }
+                            })
+                            .textFieldStyle(.plain)
                             .foregroundColor(.secondary)
                             .font(.system(size: 12))
+                        }
                         
                         Text(result.translatedText)
                             .foregroundColor(.white)
