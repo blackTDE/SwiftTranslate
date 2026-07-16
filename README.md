@@ -2,16 +2,28 @@
 
 SwiftTranslate is a lightweight, high-performance macOS global translation utility. Inspired by **PopClip**, **Raycast Translate**, and **Apple Translate**, it is optimized for speed, has a minimal memory footprint, and supports a keyboard-first workflow.
 
+## Screenshots
+
+<p align="center">
+  <img src="screenshots/translation_card.png" width="380" alt="Translation Card"/>
+  <img src="screenshots/settings.png" width="380" alt="Preferences Settings"/>
+</p>
+
 ## Features
 
 - ⚡ **Global Text Translation**: Select text anywhere on macOS and press `⌥ + Space` (Option + Space) to translate.
 - 🪟 **Floating NSPanel UI**: A premium glassmorphic overlay pops up instantly near your cursor and closes automatically with `Esc` or when clicking away.
 - 📋 **Seamless Keyboard Workflow**: Press `Enter` to copy the translated result and auto-close the popup.
-- 🔍 **Auto Language Detection**: Automatically identifies source languages.
+- ✍️ **Manual Input & Real-time Re-translation**: Edit the source text directly inside the card and press `Enter` to translate.
+- 🌐 **Interactive Language Pickers**: Click the source or target language dropdowns directly in the card header to change languages on-the-fly.
+- 🔄 **Bidirectional Translation**: Pair two languages (e.g. English <-> Chinese) to translate between them automatically depending on screen language detection.
 - ⚙️ **Configurable Providers**:
   - **Google Translate**: Keyless, extremely fast translation.
   - **OpenAI**: High-quality translation via `gpt-4o-mini` (stored securely in macOS Keychain).
   - **Apple Translate**: On-device native translation (requires macOS 15.0+).
+  - **Custom LLM**: Run translation through local endpoints (e.g. Ollama, LM Studio) or custom remote endpoints.
+  - **Baidu Translate**: Key-based translation via Baidu Translate Open Platform API.
+  - **Youdao Translate**: Key-based translation via Youdao AI Cloud API.
 - 🚀 **Launch at Login**: Native launch integration using `SMAppService`.
 
 ---
@@ -92,3 +104,12 @@ Follow these steps to run and test SwiftTranslate:
   - [GoogleTranslate.swift](file:///Users/ray/git-repo/g_trans/Sources/Providers/GoogleTranslate.swift)
   - [OpenAI.swift](file:///Users/ray/git-repo/g_trans/Sources/Providers/OpenAI.swift)
   - [AppleTranslate.swift](file:///Users/ray/git-repo/g_trans/Sources/Providers/AppleTranslate.swift)
+  - [BaiduTranslate.swift](file:///Users/ray/git-repo/g_trans/Sources/Providers/BaiduTranslate.swift)
+  - [YoudaoTranslate.swift](file:///Users/ray/git-repo/g_trans/Sources/Providers/YoudaoTranslate.swift)
+  - [CustomLLM.swift](file:///Users/ray/git-repo/g_trans/Sources/Providers/CustomLLM.swift)
+
+---
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
