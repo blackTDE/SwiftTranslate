@@ -329,16 +329,24 @@ public class PopupController: NSObject {
         activeTask = nil
         
         panel?.orderOut(nil)
-        NSApp.hide(nil)
+        
+        if let delegate = NSApp.delegate as? AppDelegate,
+           let settingsWindow = delegate.settingsWindow,
+           settingsWindow.isVisible {
+            // Do not hide the application if the settings window is visible
+        } else {
+            NSApp.hide(nil)
+        }
     }
     
     private func openSettings() {
         activeTask?.cancel()
         activeTask = nil
-        panel?.orderOut(nil)
+        
         if let delegate = NSApp.delegate as? AppDelegate {
             delegate.showSettings()
         }
+        panel?.orderOut(nil)
     }
     
     deinit {
