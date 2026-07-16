@@ -180,9 +180,17 @@ public class PopupController: NSObject {
                 if Preferences.shared.isBidirectional {
                     target = (newSource == Preferences.shared.bidirectionalLangA) ? Preferences.shared.bidirectionalLangB : Preferences.shared.bidirectionalLangA
                 } else {
-                    target = Preferences.shared.targetLanguage
+                    target = self.currentTargetLanguage
                 }
                 self.translateText(self.textToTranslate, sourceLanguage: newSource, targetLanguage: target)
+            },
+            onTargetLanguageChanged: { [weak self] newTarget in
+                guard let self = self else { return }
+                self.translateText(self.textToTranslate, sourceLanguage: self.currentSourceLanguage, targetLanguage: newTarget)
+            },
+            onTranslateText: { [weak self] newText in
+                guard let self = self else { return }
+                self.translateText(newText, sourceLanguage: nil, targetLanguage: self.currentTargetLanguage)
             },
             onAppleTranslationCompleted: { [weak self] result in
                 DispatchQueue.main.async {
@@ -231,6 +239,28 @@ public class PopupController: NSObject {
             return text
         default:
             return ""
+        }
+    }
+    
+    private var currentSourceLanguage: Language? {
+        switch currentState {
+        case .translating(_, let source, _):
+            return source
+        case .completed(_, let result):
+            return result.sourceLanguage
+        default:
+            return nil
+        }
+    }
+    
+    private var currentTargetLanguage: Language {
+        switch currentState {
+        case .translating(_, _, let target):
+            return target
+        case .completed(_, let result):
+            return result.targetLanguage
+        default:
+            return Preferences.shared.targetLanguage
         }
     }
     
@@ -303,7 +333,9 @@ public class PopupController: NSObject {
     }
     
     private func openSettings() {
-        closePanel()
+        activeTask?.cancel()
+        activeTask = nil
+        panel?.orderOut(nil)
         if let delegate = NSApp.delegate as? AppDelegate {
             delegate.showSettings()
         }
