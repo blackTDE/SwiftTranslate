@@ -24,7 +24,7 @@ public enum Language: String, CaseIterable, Codable, Identifiable {
     }
 }
 
-public struct TranslationResult: Codable {
+public struct TranslationResult: Codable, Equatable {
     public let originalText: String
     public let translatedText: String
     public let sourceLanguage: Language?
